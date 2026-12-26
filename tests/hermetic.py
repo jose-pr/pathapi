@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# From Boriken-Dev/agent-overlays, overlays/python/repo/tests/hermetic.py, at commit 9e01f3bc5d6889776fdcbc62702d12669d1926b6.
+# Copyright (c) 2026 Jose A.
 """What keeps the test session on this machine and independent of it.
 
 `install_network_guard` refuses every route off the loopback interface that
@@ -128,6 +131,9 @@ def install_network_guard(monkeypatch, blocked):
     def first(args, kwargs):
         return args[0] if args else None
 
+    def host_argument(args, kwargs):
+        return args[0] if args else kwargs.get("host")
+
     def sockaddr(args, kwargs):
         return _address_host(args[0] if args else None)
 
@@ -146,7 +152,7 @@ def install_network_guard(monkeypatch, blocked):
             "sendto",
             lambda a, k: a[3] if len(a) > 3 else k.get("address"),
         )
-    wrap_function(socket, "getaddrinfo", "getaddrinfo", first)
+    wrap_function(socket, "getaddrinfo", "getaddrinfo", host_argument)
     wrap_function(socket, "gethostbyname", "gethostbyname", first)
     wrap_function(socket, "gethostbyname_ex", "gethostbyname", first)
     wrap_function(socket, "gethostbyaddr", "gethostbyaddr", first)

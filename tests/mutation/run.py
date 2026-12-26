@@ -1,9 +1,15 @@
+# SPDX-License-Identifier: MIT
+# From Boriken-Dev/agent-overlays, overlays/python/repo/tests/mutation/run.py, at commit 9e01f3bc5d6889776fdcbc62702d12669d1926b6.
+# Copyright (c) 2026 Jose A.
 """Run the mutation list in `mutants.py` against the test suite.
 
     python tests/mutation/run.py [--list] [--jobs N] [--no-control] [ID ...]
 
+The package under test is `PACKAGE = "<import name>"` in the repository's
+`mutants.py` when it sets one, else the single package directory under `src/`.
+
 Each mutant is one textual replacement in a guard of the library. It is
-applied to a temporary copy of `src/pathapi` (nothing under `src/` is
+applied to a temporary copy of `src/<package>` (nothing under `src/` is
 ever written), the tests it names run against that copy with the copy first
 on the import path, and a pytest plugin refuses the run if the checkout was
 imported instead. A mutant is
@@ -38,18 +44,48 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-PACKAGE = REPO / "src" / "pathapi"
 
 sys.path.insert(0, str(HERE))
+import mutants as _mutants  # noqa: E402
 from mutants import MUTANTS, Mutant  # noqa: E402
+
+
+def resolve_package(src: Path, declared) -> str:
+    """The import name of the package under test: `declared` (the `PACKAGE`
+    of `mutants.py`) when set, else the only package directory in `src`.
+    Raises SystemExit naming what to set when neither settles it."""
+    if declared is not None:
+        if not isinstance(declared, str) or not declared.isidentifier():
+            raise SystemExit(f"mutants.py: PACKAGE must be an import name, not {declared!r}")
+        if not (src / declared).is_dir():
+            raise SystemExit(f"mutants.py: PACKAGE = {declared!r} but {src / declared} is not a directory")
+        return declared
+    found = sorted(
+        entry.name
+        for entry in src.iterdir()
+        if entry.is_dir()
+        and entry.name.isidentifier()
+        and ((entry / "__init__.py").is_file() or (entry / "__init__.pyi").is_file())
+    ) if src.is_dir() else []
+    if len(found) == 1:
+        return found[0]
+    raise SystemExit(
+        f"cannot tell which package to mutate: {len(found)} under {src}"
+        + (f" ({', '.join(found)})" if found else "")
+        + '; set PACKAGE = "<import name>" in tests/mutation/mutants.py'
+    )
+
+
+PACKAGE = resolve_package(REPO / "src", getattr(_mutants, "PACKAGE", None))
+SOURCE = REPO / "src" / PACKAGE
 
 
 def copy_package(destination: Path) -> Path:
     """A copy of the package under `destination`; returns the directory that
-    holds `pathapi`."""
+    holds it."""
     shutil.copytree(
-        PACKAGE,
-        destination / "pathapi",
+        SOURCE,
+        destination / PACKAGE,
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
     return destination
@@ -58,7 +94,7 @@ def copy_package(destination: Path) -> Path:
 def apply(mutant: Mutant, root: Path) -> str | None:
     """Apply `mutant` to the copy under `root`; the reason it cannot be, or
     None."""
-    target = root / "pathapi" / mutant.file
+    target = root / PACKAGE / mutant.file
     if not target.is_file():
         return f"{mutant.file} does not exist"
     text = target.read_bytes().decode("utf-8")
@@ -75,6 +111,7 @@ def run_tests(root: Path, tests, work: Path, timeout: float):
     """Run `tests` against the copy under `root`; `(returncode, output)`."""
     env = dict(os.environ)
     env["MUTATION_ROOT"] = str(root)
+    env["MUTATION_PACKAGE"] = PACKAGE
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTHONPATH"] = os.pathsep.join(
         [str(root), str(HERE)] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
@@ -197,7 +234,7 @@ def main(argv=None) -> int:
         return 0
 
     started = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="pathapi-mutation-") as scratch_name:
+    with tempfile.TemporaryDirectory(prefix=f"{PACKAGE}-mutation-") as scratch_name:
         scratch = Path(scratch_name)
         if not args.no_control and not control(selected, scratch, args.timeout):
             return 2
