@@ -5,6 +5,7 @@ serially."""
 
 from __future__ import annotations
 
+import stat
 import threading
 import time
 
@@ -445,6 +446,52 @@ def test_a_batch_skips_the_tasks_not_started_after_an_error():
 
 
 # --- when the pool is used --------------------------------------------------------
+
+
+def _modes_and_contents(root):
+    """Every entry below `root`: its kind, its permission bits and, for a
+    file, its bytes."""
+    found = {}
+    for path in sorted(root.rglob("*")):
+        mode = stat.S_IMODE(path.stat().st_mode)
+        key = path.relative_to(root).as_posix()
+        found[key] = (path.is_dir(), mode, None if path.is_dir() else path.read_bytes())
+    return found
+
+
+@pytest.mark.parametrize(
+    "slow_seconds", [0.0, 60.0], ids=["every-task-waits", "no-task-waits"]
+)
+def test_a_local_copy_with_workers_gives_the_serial_result(
+    tmp_path, monkeypatch, slow_seconds
+):
+    # Whether the pool takes the files or the calling thread does, the copy is
+    # the one a serial copy makes.
+    monkeypatch.setattr(_fanout, "SLOW_SECONDS", slow_seconds)
+    source = tmp_path / "s"
+    (source / "empty").mkdir(parents=True)
+    for i in range(3):
+        (source / f"d{i}" / "deep").mkdir(parents=True)
+        (source / f"d{i}" / "deep" / "x.bin").write_bytes(bytes(range(i, 256)))
+        for j in range(12):
+            (source / f"d{i}" / f"f{j}.txt").write_text(f"{i}-{j}" * j)
+    (source / "top.txt").write_text("top")
+    (source / "d1" / "f3.txt").chmod(0o444)
+    try:
+        LocalPath(source).copy(LocalPath(tmp_path / "serial"), recursive=True)
+        LocalPath(source).copy(
+            LocalPath(tmp_path / "pooled"), recursive=True, max_workers=8
+        )
+        expected = _modes_and_contents(tmp_path / "serial")
+        assert len(expected) == 1 + 3 * (3 + 12) + 1
+        assert _modes_and_contents(tmp_path / "pooled") == expected
+    finally:
+        for name in ("s", "serial", "pooled"):
+            path = tmp_path / name / "d1" / "f3.txt"
+            if path.exists():
+                path.chmod(0o644)
+    LocalPath(tmp_path / "pooled").rm(recursive=True, max_workers=8)
+    assert not (tmp_path / "pooled").exists()
 
 
 class _Where:
