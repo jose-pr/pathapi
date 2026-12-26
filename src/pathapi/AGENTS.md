@@ -247,7 +247,10 @@ Base class for I/O paths.
   (`LocalPath` and `FTPPath` do; the default is `False`, and so are `MemPath` and
   the archive paths): any other runs serially, whatever was asked. Set it only
   for a class whose paths may be used from several threads at once, one
-  connection or handle per thread. What changes with threads: `progress`,
+  connection or handle per thread. Threads pay where each file operation waits,
+  as on a server or a network share. Between local directories they cost more
+  than they save: a tree of small files copies several times slower with 8 than
+  with none, so leave `max_workers` unset there. What changes with threads: `progress`,
   `on_error`, `ignore_error`, a `PathSyncer` `hook` and a follow policy
   are called one call at a time but from pool threads, in no fixed order;
   the first error that ends the operation is the first to happen, not the
