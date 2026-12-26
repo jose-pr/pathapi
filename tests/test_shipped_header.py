@@ -112,6 +112,21 @@ def same_default(node, actual):
     return type(literal) is type(actual) and literal == actual
 
 
+def constructor_signature(cls):
+    """`inspect.signature(cls)` as CPython 3.9.9 and later answer it: the first
+    `__new__` or `__init__` along the MRO, without its first argument. Older
+    releases read any `__new__` before an `__init__` nearer the class, and 3.9.6
+    gives a class under a Protocol a placeholder `__init__`."""
+    for base in cls.__mro__[:-1]:  # all but `object`
+        for name in ("__new__", "__init__"):
+            found = getattr(base, name) if name in base.__dict__ else None
+            if found is not None and found.__name__ != "_no_init":
+                signature = inspect.signature(found)
+                parameters = list(signature.parameters.values())[1:]
+                return signature.replace(parameters=parameters)
+    return inspect.signature(cls)
+
+
 def signature_problems(label, arguments, drop_stub, actual, drop_actual):
     expected = stub_parameters(arguments, drop_stub)
     parameters = list(actual.parameters.values())
@@ -182,7 +197,7 @@ def check_class(modules, node):
         label = f"{node.name}.{member.name}"
         if member.name == "__init__":
             problems += signature_problems(
-                label, member.args, True, inspect.signature(cls), False
+                label, member.args, True, constructor_signature(cls), False
             )
             continue
         if not hasattr(cls, member.name):
