@@ -1505,7 +1505,9 @@ class Headers:
   credentials, or another scheme) or else `OSError(EIO)`; no third-party
   exception and no URL or header value is in its text. A reply below 200 is
   never the one `send()` returns: `HTTPTransport` skips interim (1xx) replies,
-  at most 8, and past that is `OSError(EIO)` with its connection closed.
+  at most 8, and past that is `OSError(EIO)` with its connection closed. A
+  `Content-Length` of digits too long to be a size (over 19) is returned as it
+  is on a reply with no body; on a reply with a body it is `OSError(EIO)`.
 - **`HTTPResponse`**: `status`, `reason`, `headers` (read-only, names compare
   without case, a name sent twice reads as `"a, b"` and `headers.get_all()`
   lists them; `repr()` shows names only), `url` (the URL requested, without

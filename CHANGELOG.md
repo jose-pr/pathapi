@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `Content-Length` too large to be a size no longer lets a `ValueError` out of
+  `HTTPTransport`.** Some Python releases raise it from `http.client` for a digit
+  string past the interpreter's limit for an int. A reply with no body (to
+  `HEAD` or `CONNECT`, a 204, a 304) is now returned, with a size `server_size()`
+  reports as unknown; a reply with a body is `OSError(EIO)` and its connection
+  is closed, instead of being read to the end of the connection as if complete.
+
 ## [0.1.2] - 2026-10-17
 
 ### Added
