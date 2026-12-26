@@ -155,8 +155,9 @@ class PathSyncer(object):
 
     `max_workers` (`None`, one thread, by default) lets a sync between classes
     that set `_threadsafe` use that many threads for the files and links of each
-    directory. The hook and the error policy are then called one call at a time,
-    from pool threads, and the events of different entries interleave; those of one
+    directory while they wait. The hook and the error policy are then called one
+    call at a time, from the calling thread or pool threads, and the events of
+    different entries interleave; those of one
     entry keep their order, and a directory is reported `Synced` after its children.
 
     `hook` receives `PathAndStat` entries for every event, and the `dry_run`

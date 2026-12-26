@@ -373,8 +373,9 @@ class Remove(Listing, _ty.Protocol):
 
         `max_workers` (`None`, one thread, by default) lets a recursive removal
         of a class that sets `_threadsafe` use that many threads for the files
-        of each directory; a directory is still removed after what it holds,
-        and `ignore_error` is called one call at a time, from pool threads.
+        of each directory while they wait; a directory is still removed after
+        what it holds, and `ignore_error` is called one call at a time, from
+        this thread or pool threads.
         """
         # Same bool-or-callable normalization as copy()/PathSyncer, via the
         # shared helper. A supplied callable keeps rm()'s own `(error, path)`

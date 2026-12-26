@@ -240,8 +240,9 @@ class Copy(Identity, Create, Symlink, Readlink, BinaryOpen, _ty.Protocol):
 
         `max_workers` (`None`, one thread, by default) lets a recursive copy
         of a class that sets `_threadsafe` use that many threads for the files
-        of each directory; `progress` and the error callbacks are then called
-        one at a time, from pool threads. Another class copies serially.
+        of each directory while they wait; `progress` and the error callbacks
+        are then called one at a time, from this thread or pool threads.
+        Another class copies serially.
         """
         offering = copy_error_predicate(ignore_error, on_error)
         _fanout.check_workers(max_workers)

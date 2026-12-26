@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **`max_workers` no longer slows down a recursive `copy()`, `rm()` or `PathSyncer`
+  sync of a local tree.** Every file went to the pool, and for files that are
+  quick to handle, as small local ones are, threads handing the interpreter lock
+  to each other cost far more than the work, so a tree of small files copied
+  slower with workers than without. Files now go to the pool only while
+  they wait (on a server, a network share, a slow disk); the others are handled
+  on the calling thread, and the choice is made again whenever the pool is idle.
+  The result of the operation, its errors and the order of removals are as
+  before. `progress`, `on_error`, `ignore_error`, the sync `hook` and follow
+  policies are still called one call at a time, now from the calling thread or
+  pool threads.
+
 - **A `Content-Length` too large to be a size no longer lets a `ValueError` out of
   `HTTPTransport`.** Some Python releases raise it from `http.client` for a digit
   string past the interpreter's limit for an int. A reply with no body (to

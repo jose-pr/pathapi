@@ -247,12 +247,14 @@ Base class for I/O paths.
   (`LocalPath` and `FTPPath` do; the default is `False`, and so are `MemPath` and
   the archive paths): any other runs serially, whatever was asked. Set it only
   for a class whose paths may be used from several threads at once, one
-  connection or handle per thread. Threads pay where each file operation waits,
-  as on a server or a network share. Between local directories they cost more
-  than they save: a tree of small files copies several times slower with 8 than
-  with none, so leave `max_workers` unset there. What changes with threads: `progress`,
+  connection or handle per thread. The pool takes the files only while they
+  wait (on a server, a network share, a slow disk): while they do not, as
+  small local files do not, the calling thread handles them itself, because
+  threads would cost more than they save, and it looks again once the pool is
+  idle. The result is the same either way. What changes with threads: `progress`,
   `on_error`, `ignore_error`, a `PathSyncer` `hook` and a follow policy
-  are called one call at a time but from pool threads, in no fixed order;
+  are called one call at a time but from the calling thread or pool threads,
+  in no fixed order;
   the first error that ends the operation is the first to happen, not the
   first in listing order, and entries not yet started are skipped once it
   has; a listed name that is not one safe component is reported against the
@@ -2259,7 +2261,8 @@ One-way tree sync between any two
   backend with no `_scandir()` of its own pays the default's `stat()` per
   entry of every directory it lists.
 - `max_workers` (`None`: one thread): see the threads paragraph under `Path`;
-  the hook and `ignore_error` are called one call at a time from pool threads,
+  the hook and `ignore_error` are called one call at a time, from the calling
+  thread or pool threads,
   entries of different directories interleave, and a directory is `Synced` after
   its children.
 - Depth: each level of a tree is several frames of recursion, because `do()` of

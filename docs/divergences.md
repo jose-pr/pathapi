@@ -175,9 +175,10 @@ because a behavioral decision needed documenting:
   `PathSyncer(...)`: no pathlib equivalent. `None` is one thread, as before. An int
   of 2 or more hands the files and links of each directory to a pool of that many
   threads, for a class that sets `_threadsafe = True` (`LocalPath`, `FTPPath`); any
-  other class runs serially. Callbacks (`progress`, `on_error`, `ignore_error`, the
-  sync `hook`, follow policies) are called one at a time but from pool threads and in
-  no fixed order, and the error that ends the operation is the first to happen, not
+  other class runs serially. The pool takes them only while they wait; files that do
+  not (small local ones) are handled on the calling thread. Callbacks (`progress`,
+  `on_error`, `ignore_error`, the sync `hook`, follow policies) are called one at a
+  time but from the calling thread or pool threads and in no fixed order, and the error that ends the operation is the first to happen, not
   the first in listing order.
 - `protocols.checksum.NativeChecksum` (`checksum(algorithm="md5") -> str`) --
   an entirely new, optional protocol with no pathlib equivalent. A `Path`
