@@ -7,6 +7,7 @@ the standard library alone.
 """
 
 import ast
+import importlib.metadata
 import importlib.util
 import os
 import pathlib
@@ -34,6 +35,10 @@ BLOCKED = (
     "boto3",
     "botocore",
     "duho",
+    "syshttp",
+    "sslcontext",
+    "proxylib",
+    "anycfg",
 )
 
 
@@ -82,9 +87,18 @@ def test_importing_the_root_loads_no_third_party_package():
     out = _run_python("""
         import sys
         import pathapi
+        import pathapi.archive, pathapi.ftp, pathapi.http
         print(sorted(m for m in %r if m in sys.modules))
         """ % (BLOCKED,))
     assert out.split("\n")[0] == "[]"
+
+
+def test_the_installed_metadata_names_no_required_dependency():
+    try:
+        requires = importlib.metadata.requires("pathapi") or []
+    except importlib.metadata.PackageNotFoundError:
+        pytest.skip("pathapi is not installed, only on the import path")
+    assert [r for r in requires if "extra ==" not in r] == []
 
 
 def _is_standard_library(name: str) -> bool:
