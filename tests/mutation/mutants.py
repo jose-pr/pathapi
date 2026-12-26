@@ -1375,6 +1375,30 @@ mutant(
     "an error raised on a pool thread is lost",
 )
 mutant(
+    "fanout-waiting-tasks-not-pooled",
+    "_fanout.py",
+    "        if self._slow >= SLOW_IN_A_ROW:\n",
+    "        if False:\n",
+    "tests/test_fanout.py::test_tasks_that_wait_go_to_the_pool_after_two_in_a_row",
+    "tasks that wait are never handed to the pool",
+)
+mutant(
+    "fanout-quick-tasks-pooled",
+    "_fanout.py",
+    "        if fan._pooling:\n",
+    "        if True:\n",
+    "tests/test_fanout.py::test_tasks_that_do_not_wait_run_on_the_calling_thread",
+    "tasks that do not wait are handed to the pool",
+)
+mutant(
+    "fanout-busy-pool-measured",
+    "_fanout.py",
+    "            if self._busy:\n",
+    "            if False:\n",
+    "tests/test_fanout.py::test_a_batch_started_while_the_pool_is_busy_stays_on_the_pool",
+    "tasks are timed on the calling thread while pool threads still run",
+)
+mutant(
     "fanout-progress-not-serialized",
     "protocols/_copytree.py",
     "        with fan.lock:\n            return callback(*args)\n",

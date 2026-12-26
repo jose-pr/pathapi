@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from pathapi import LocalPath
+from pathapi import LocalPath, _fanout
 from pathapi._fanout import Fanout
 from pathapi.mempath import MemPath, MemPathBackend
 from pathapi.sync import PathSyncer, SyncEvent
@@ -442,3 +442,109 @@ def test_a_batch_skips_the_tasks_not_started_after_an_error():
                 batch.submit(ran.append, 1)
                 batch.submit(ran.append, 2)
     assert ran == []
+
+
+# --- when the pool is used --------------------------------------------------------
+
+
+class _Where:
+    """The thread each task ran on, in the order they were submitted."""
+
+    def __init__(self):
+        self.threads = {}
+
+    def task(self, index, seconds=0.0, gate=None):
+        def run():
+            self.threads[index] = threading.get_ident()
+            if seconds:
+                time.sleep(seconds)
+            if gate is not None:
+                assert gate.wait(10)
+
+        return run
+
+    def here(self, *indexes):
+        return [self.threads[i] == threading.get_ident() for i in indexes]
+
+
+WAITS = 0.02
+
+
+@pytest.fixture
+def slow_above_a_millisecond(monkeypatch):
+    monkeypatch.setattr(_fanout, "SLOW_SECONDS", 0.001)
+
+
+def test_tasks_that_do_not_wait_run_on_the_calling_thread(monkeypatch):
+    monkeypatch.setattr(_fanout, "SLOW_SECONDS", 60.0)
+    where = _Where()
+    with Fanout(4) as fan:
+        with fan.batch() as batch:
+            for i in range(20):
+                batch.submit(where.task(i))
+    assert where.here(*range(20)) == [True] * 20
+
+
+def test_tasks_that_wait_go_to_the_pool_after_two_in_a_row(slow_above_a_millisecond):
+    where = _Where()
+    with Fanout(4) as fan:
+        with fan.batch() as batch:
+            for i in range(6):
+                batch.submit(where.task(i, WAITS))
+    assert where.here(*range(6)) == [True, True, False, False, False, False]
+
+
+def test_one_slow_task_alone_keeps_the_calling_thread(slow_above_a_millisecond):
+    where = _Where()
+    with Fanout(4) as fan:
+        with fan.batch() as batch:
+            for i in range(7):
+                batch.submit(where.task(i, WAITS if i % 2 == 0 else 0.0))
+    assert where.here(*range(7)) == [True] * 7
+
+
+def test_the_next_batch_measures_again_once_the_pool_is_idle(
+    slow_above_a_millisecond,
+):
+    where = _Where()
+    with Fanout(4) as fan:
+        with fan.batch() as batch:
+            for i in range(4):
+                batch.submit(where.task(i, WAITS))
+        with fan.batch() as batch:
+            for i in range(4, 8):
+                batch.submit(where.task(i))
+    assert where.here(*range(8)) == [True, True, False, False] + [True] * 4
+
+
+def test_a_batch_started_while_the_pool_is_busy_stays_on_the_pool(
+    slow_above_a_millisecond,
+):
+    where = _Where()
+    gate = threading.Event()
+    with Fanout(2) as fan:
+        with fan.batch() as outer:
+            outer.submit(where.task(0, WAITS))
+            outer.submit(where.task(1, WAITS))
+            outer.submit(where.task(2, gate=gate))
+            # A subdirectory, while a task of its parent still runs.
+            with fan.batch() as inner:
+                inner.submit(where.task(3))
+            gate.set()
+    assert where.here(0, 1, 2, 3) == [True, True, False, False]
+
+
+def test_a_pool_chosen_again_and_again_is_measured_less_often(
+    slow_above_a_millisecond,
+):
+    where = _Where()
+    first = []
+    with Fanout(4) as fan:
+        for b in range(5):
+            with fan.batch() as batch:
+                for i in range(3):
+                    batch.submit(where.task((b, i), WAITS))
+            first.append(where.here((b, 0))[0])
+    # Measured, measured (chosen twice: one batch skipped), skipped, measured
+    # (chosen three times: three skipped), skipped.
+    assert first == [True, True, False, True, False]
