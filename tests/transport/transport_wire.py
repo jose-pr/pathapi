@@ -4,6 +4,7 @@ test certificate authority. Nothing here leaves the loopback interface."""
 
 from __future__ import annotations
 
+import atexit
 import datetime
 import ipaddress
 import pathlib
@@ -400,17 +401,25 @@ class Proxy:
         upstream.close()
 
 
-#: Bound and never listening, until the process ends.
+#: The connections whose local ports `refusing_port()` gave out.
 _REFUSING: "list[socket.socket]" = []
 
 
+@atexit.register
+def _close_refusing() -> None:
+    for sock in _REFUSING:
+        sock.close()
+
+
 def refusing_port() -> int:
-    """A loopback port that refuses connections. It stays bound, so no other
-    program can be given it and answer in its place."""
-    sock = socket.socket()
-    _REFUSING.append(sock)
-    sock.bind(("127.0.0.1", 0))
-    return sock.getsockname()[1]
+    """A loopback port that refuses connections: the local port of an open
+    connection, which no other program can be given while it is open. (macOS
+    leaves a connection to a port that is only bound unanswered.)"""
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        client = socket.create_connection(listener.getsockname())
+        accepted, _ = listener.accept()
+    _REFUSING.extend((client, accepted))
+    return client.getsockname()[1]
 
 
 class Authority(typing.NamedTuple):
