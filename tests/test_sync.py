@@ -184,7 +184,7 @@ def test_sync_reuses_scandir_metadata_when_not_following_symlinks():
 # `NotImplementedError`. The parameter now defaults to None ("use the
 # instance policy") and every branch consults one resolved callable.
 #
-# NOTE: as of the pathsyncer_symlinks plan, `symlink_mode` defaults to
+# NOTE: `symlink_mode` defaults to
 # "preserve" (create a matching symlink on target) instead of always
 # raising -- this whole test group forces `symlink_mode="reject"` via
 # `_symlink_syncer()` to keep regression-testing the OLD unconditional-raise
@@ -209,7 +209,7 @@ def _symlink_source(tmp_path):
 def _symlink_syncer(**kwargs):
     # follow_symlinks=False so `source.is_symlink()` is true and the symlink
     # branch is actually reached (the default resolves through the link).
-    # symlink_mode="reject" restores the pre-pathsyncer_symlinks-plan
+    # symlink_mode="reject" restores the older
     # behavior (unconditional NotImplementedError) that this whole test
     # group is regression-testing -- symlink_mode's own default
     # ("preserve") wouldn't raise at all, so there'd be no error for
@@ -285,7 +285,7 @@ def test_sync_param_ignore_error_none_uses_instance_policy(tmp_path):
     _symlink_syncer(ignore_error=True).sync(source, target, ignore_error=None)
 
 
-# --- symlink preserve mode (pathsyncer_symlinks plan) -----------------------
+# --- symlink preserve mode ----------------------------------------------------
 # symlink_mode defaults to "preserve": PathSyncer(follow_symlinks=False)
 # syncing a symlink source now creates a matching symlink on target instead
 # of always raising. symlink_mode="reject" is the opt-out that restores the
