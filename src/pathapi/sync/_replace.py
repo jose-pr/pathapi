@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno as _errno
 import pathlib as _pathlib
 import re as _re
 import uuid as _uuid
@@ -64,8 +65,8 @@ def _only_copy(error: BaseException, temp: Path, target: Path) -> BaseException:
             f"{target} was removed to make room for the new version, which is "
             f"kept at {temp}: {error}"
         )
-        errno = getattr(error, "errno", None)
-        kept = OSError(errno, detail) if errno else OSError(detail)
+        errno = getattr(error, "errno", None) or _errno.EIO
+        kept = OSError(errno, detail, str(target))
     try:
         setattr(kept, _ONLY_COPY_ATTR, True)
     except Exception:

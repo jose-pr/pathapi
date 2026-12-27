@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno as _errno
 import math as _math
 import time as _time
 
@@ -22,19 +23,22 @@ class Deadline:
     """The moment a request must be finished by. It lives for one request,
     redirects included."""
 
-    __slots__ = ("_seconds", "_at", "_what")
+    __slots__ = ("_seconds", "_at", "_what", "_url")
 
-    def __init__(self, seconds: float, what: str):
+    def __init__(self, seconds: float, what: str, url: "str | None" = None):
         self._seconds = seconds
         self._at = _time.monotonic() + seconds
         self._what = what
+        self._url = url
 
     def check(self) -> float:
         """The seconds that remain; `TimeoutError` once there are none."""
         left = self._at - _time.monotonic()
         if left <= 0:
             raise TimeoutError(
-                f"the {self._seconds:g} s deadline of {self._what} passed"
+                _errno.ETIMEDOUT,
+                f"the {self._seconds:g} s deadline of {self._what} passed",
+                self._url,
             )
         return left
 

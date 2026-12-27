@@ -122,7 +122,8 @@ class AsyncHTTPClient:
             timeout = self.timeout
         deadline = self.deadline if deadline is _UNSET else check_deadline(deadline)
         if deadline is not None:
-            deadline = Deadline(deadline, f"{method} {_follow.shown(first or url)}")
+            shown = _follow.shown(first or url)
+            deadline = Deadline(deadline, f"{method} {shown}", shown)
         if isinstance(data, str):
             data = data.encode("utf-8")
         transport = self.transport

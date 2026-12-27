@@ -67,8 +67,10 @@ def _put_back(aside: "Path", target: "Path", cause: BaseException) -> None:
         aside.rename(target)
     except BaseException as error:
         raise OSError(
+            _errno.EIO,
             f"{target} was moved to {aside} to make room and could not be put "
-            f"back: {error}"
+            f"back: {error}",
+            str(target),
         ) from cause
 
 
@@ -80,8 +82,10 @@ def _discard(aside: "Path", target: "Path") -> None:
             aside.unlink(missing_ok=True)
     except Exception as error:
         raise OSError(
+            _errno.EIO,
             f"the move is done, but the replaced {target} could not be "
-            f"removed and stays at {aside}: {error}"
+            f"removed and stays at {aside}: {error}",
+            str(target),
         ) from error
 
 

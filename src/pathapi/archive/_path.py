@@ -7,6 +7,7 @@ import urllib.parse as _urlparse
 from .._tree import TreePath
 from ..fspath import LocalPath
 from ..path import Path
+from ..protocols._errors import _os_error
 from .._names import is_safe_child_name
 from ._backend import (
     _ArchiveBackend,
@@ -184,11 +185,11 @@ class ArchivePath(_WritableMembers, TreePath):
         when this member is not a link). Links on the way to it are followed."""
         member = self._member
         if member is None:
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         snapshot = self._snapshot()
         member = self._resolve(snapshot, member, follow=False)
         if snapshot.stat(member) is None:
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         if member not in snapshot.links:
             raise OSError(_errno.EINVAL, "Invalid argument", str(self))
         text = snapshot.links[member]
@@ -201,12 +202,12 @@ class ArchivePath(_WritableMembers, TreePath):
     def _directory_children(self) -> "tuple[_Snapshot, str, list[str]]":
         member = self._member
         if member is None:
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         snapshot = self._snapshot()
         member = self._resolve(snapshot, member)
         found = snapshot.stat(member)
         if found is None:
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         if not found.is_dir():
             raise NotADirectoryError(_errno.ENOTDIR, "Not a directory", str(self))
         return snapshot, member, list(snapshot.children.get(member, ()))
@@ -230,7 +231,7 @@ class ArchivePath(_WritableMembers, TreePath):
     def stat(self, *, follow_symlinks=True):
         member = self._member
         if member is None:
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         # The root too: a missing or unreadable archive is not a directory
         # that exists, and a listing of it fails the same way.
         snapshot = self._snapshot()
@@ -239,7 +240,7 @@ class ArchivePath(_WritableMembers, TreePath):
             self._check_enterable(snapshot, member, resolved)
         found = snapshot.stat(resolved)
         if found is None:
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         return found
 
     def _check_enterable(self, snapshot: _Snapshot, member: str, resolved: str) -> None:
@@ -287,7 +288,7 @@ class ArchivePath(_WritableMembers, TreePath):
     def _read_member(self):
         member = self._member
         if member is None:
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         try:
             snapshot = self._snapshot()
             spelled, member = member, self._resolve(snapshot, member)
@@ -296,12 +297,15 @@ class ArchivePath(_WritableMembers, TreePath):
             if snapshot.hidden(member):
                 raise KeyError(member)
             return self.backend.read_member(self._raw_name(member))
+        except IsADirectoryError as error:
+            # The backend names the member as the archive spells it.
+            raise _os_error(IsADirectoryError, _errno.EISDIR, self) from error
         except KeyError as error:
             if self._is_dir_member():
                 raise IsADirectoryError(
                     _errno.EISDIR, "Is a directory", str(self)
                 ) from error
-            raise FileNotFoundError(str(self)) from error
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self) from error
 
     def _open(self, mode="r", buffering=-1):
         if "r" in mode and "+" not in mode:

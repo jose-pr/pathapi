@@ -7,6 +7,7 @@ import pathlib as _pathlib
 import stat as _stat
 import typing as _ty
 
+from ._errors import _os_error
 from ._relation import _same_file
 from ._support import supports
 from ._transfer import _same_identity
@@ -36,9 +37,9 @@ def _existing_target(src, target, src_stat, target_absent, overwrite) -> bool:
     if _same_identity(src_stat, target_stat):
         raise OSError(_errno.EINVAL, "Source and target are the same file", str(target))
     if _stat.S_ISDIR(target_stat.st_mode):
-        raise IsADirectoryError(target)
+        raise _os_error(IsADirectoryError, _errno.EISDIR, target)
     if not overwrite:
-        raise FileExistsError(target)
+        raise _os_error(FileExistsError, _errno.EEXIST, target)
     return True
 
 

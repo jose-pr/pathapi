@@ -1624,7 +1624,9 @@ def is_redirect(resp): ...
   uses 409 for a missing parent collection), any other status `OSError(EIO)`
   naming it (`HTTP Error 502 Bad Gateway for <subject>`). A `TimeoutError` or
   `ConnectionError` is raised again with a message holding `subject` and the
-  exception's type name. The cause is never chained, so a URL, a header or a
+  exception's type name, and `errno` (`ETIMEDOUT`; the transport's own, else
+  `ECONNABORTED`). Every one of these has `subject` as `filename`. The cause is
+  never chained, so a URL, a header or a
   credential that the transport's error quoted is in no message or traceback.
   `os_error(error_class, subject)` builds one such exception as `pathlib` does,
   with `errno` and `filename` set.
@@ -2720,7 +2722,8 @@ A failure is the exception `pathlib` raises for the same condition
 (`FileNotFoundError`, `FileExistsError`, `IsADirectoryError`,
 `NotADirectoryError`, `PermissionError`, or an `OSError` with an `errno`),
 `NotImplementedError` for an operation a class does not support, and
-`ValueError`/`TypeError` for a bad argument. Those the package defines are
+`ValueError`/`TypeError` for a bad argument. An `OSError` about a path has
+`errno`, `strerror` and `filename` set. Those the package defines are
 listed here; the conditions that raise them are in the entries.
 
 ### `pathapi.exceptions` (also exported from `pathapi`)

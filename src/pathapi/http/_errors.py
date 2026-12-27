@@ -70,10 +70,17 @@ def translate_errors(subject, *, conflict=FileExistsError):
             raise OSError(
                 _errno.EIO,
                 f"HTTP Error {status} {reason}".rstrip() + f" for {subject}",
+                str(subject),
             ) from None
     except TimeoutError as e:
-        raise TimeoutError(f"Timeout for {subject} ({type(e).__name__})") from None
+        raise TimeoutError(
+            _errno.ETIMEDOUT,
+            f"Timeout for {subject} ({type(e).__name__})",
+            str(subject),
+        ) from None
     except ConnectionError as e:
         raise ConnectionError(
-            f"Connection error for {subject} ({type(e).__name__})"
+            e.errno or _errno.ECONNABORTED,
+            f"Connection error for {subject} ({type(e).__name__})",
+            str(subject),
         ) from None

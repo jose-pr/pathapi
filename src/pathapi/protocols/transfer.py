@@ -13,6 +13,7 @@ from .._errorpolicy import copy_error_predicate
 from .._filestat import FileStat
 from .. import _fanout
 from ._copytree import _copy_tree, _copy_tree_pooled
+from ._errors import _os_error
 from ._moving import _link_over, _rename_over, _replace_tree
 from ._relation import (
     _INNER,
@@ -383,9 +384,9 @@ class Copy(Identity, Create, Symlink, Readlink, BinaryOpen, _ty.Protocol):
         directory = self.is_dir()
         if target_stat is not None:
             if target_stat.is_dir() and not target_stat.is_symlink():
-                raise IsADirectoryError(target)
+                raise _os_error(IsADirectoryError, _errno.EISDIR, target)
             if not overwrite:
-                raise FileExistsError(target)
+                raise _os_error(FileExistsError, _errno.EEXIST, target)
             if supports(target, Move):
                 try:
                     return _link_over(target, link, directory)
@@ -464,7 +465,7 @@ class Move(Copy, Remove, _ty.Protocol):
         if relation != _SAME:
             target_stat = held.target(target)
             if target_stat is not None and not overwrite:
-                raise FileExistsError(target)
+                raise _os_error(FileExistsError, _errno.EEXIST, target)
             if relation == _INNER:
                 raise OSError(
                     _errno.EINVAL, "Cannot move a directory into itself", str(target)
@@ -477,7 +478,7 @@ class Move(Copy, Remove, _ty.Protocol):
                 standing = target_stat.is_dir() and not target_stat.is_symlink()
                 if standing:
                     if not src_stat.is_dir():
-                        raise IsADirectoryError(target)
+                        raise _os_error(IsADirectoryError, _errno.EISDIR, target)
                     replacing = True
                 elif target_stat.is_symlink():
                     # The link itself goes; nothing behind it is touched.

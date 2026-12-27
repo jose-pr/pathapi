@@ -9,6 +9,7 @@ import typing as _ty
 
 from .. import _fanout, _names
 from ..glob import _entries
+from ._errors import _os_error
 from ._relation import (
     _INNER,
     _OTHER,
@@ -73,9 +74,9 @@ def _copy_tree(
         children = [] if fanned else list(src.iterdir())
         if not target_absent and target.exists():
             if not target.is_dir():
-                raise FileExistsError(target)
+                raise _os_error(FileExistsError, _errno.EEXIST, target)
             if not overwrite:
-                raise FileExistsError(target)
+                raise _os_error(FileExistsError, _errno.EEXIST, target)
         else:
             target.mkdir()
         windows_target = _names.is_windows_flavoured(target)

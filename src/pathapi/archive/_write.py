@@ -7,6 +7,7 @@ import typing as _ty
 from .._errorpolicy import as_error_handler, check_follow
 from .._fanout import check_workers
 from .._commit import CommitOnClose
+from ..protocols._errors import _os_error
 from ._names import _normalize_member_name
 from ._snapshot import _Snapshot
 
@@ -147,7 +148,7 @@ class _WritableMembers:
         if self._is_dir_member():
             raise IsADirectoryError(_errno.EISDIR, "Is a directory", str(self))
         if mode == "x" and self.exists():
-            raise FileExistsError(str(self))
+            raise _os_error(FileExistsError, _errno.EEXIST, self)
         self._check_parent()
         # The raw name: overwriting a member the archive spells "./f.txt" rewrites THAT
         # entry instead of appending a second one that shadows it.
@@ -159,10 +160,10 @@ class _WritableMembers:
             # The archive root is the archive itself: it exists, or there is
             # nothing to create it in.
             self.stat()
-            raise FileExistsError(str(self))
+            raise _os_error(FileExistsError, _errno.EEXIST, self)
         snapshot = self._snapshot_or_empty()
         if self.exists() or self._member_for_write() in snapshot.links:
-            raise FileExistsError(str(self))
+            raise _os_error(FileExistsError, _errno.EEXIST, self)
         self._check_no_link(snapshot, self._member_for_write(), last=False)
         self._check_parent()
         marker = f"{self._member_for_write()}/"
@@ -179,7 +180,7 @@ class _WritableMembers:
                 raise IsADirectoryError(_errno.EISDIR, "Is a directory", str(self))
             if missing_ok:
                 return
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         self.backend.delete_members(
             snapshot.raw_names(path),
             keep_dir=self._emptied_parent(path, index, {path}),
@@ -198,13 +199,13 @@ class _WritableMembers:
             return
         marker = f"{path}/"
         if snapshot.hidden(path):
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         if any(n != marker and n.startswith(marker) for n in index):
             raise OSError(_errno.ENOTEMPTY, "Directory not empty", str(self))
         if marker not in index:
             if path in index:
                 raise NotADirectoryError(_errno.ENOTDIR, "Not a directory", str(self))
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         self.backend.delete_members(
             snapshot.raw_names(marker),
             keep_dir=self._emptied_parent(marker, index, {marker}),
@@ -316,7 +317,7 @@ class _WritableMembers:
         is_file = old_path in index and not hidden
         is_dir = not is_file and not hidden and any(n.startswith(marker) for n in names)
         if not (is_file or is_dir):
-            raise FileNotFoundError(str(self))
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self)
         if is_dir and new_path.startswith(marker):
             raise OSError(
                 _errno.EINVAL, "Cannot move a directory into itself", str(target)

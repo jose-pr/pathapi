@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno as _errno
 import posixpath
 import shutil
 import tarfile
@@ -11,6 +12,7 @@ import zipfile
 
 from .._names import _is_safe_name, is_windows_flavoured
 from .._filestat import FileStat
+from ..protocols._errors import _os_error
 
 if _ty.TYPE_CHECKING:
     from ..path import Path
@@ -232,7 +234,7 @@ def make_archive(src: Path, format: str, target: Path) -> None:
     elif src.is_dir():
         members = _archive_members(src)
     else:
-        raise FileNotFoundError(f"No such file or directory: {str(src)!r}")
+        raise _os_error(FileNotFoundError, _errno.ENOENT, src)
 
     with _Spool() as buffer:
         if format == "zip":

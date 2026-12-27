@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno as _errno
 import io as _io
 import stat as _stat
 import tarfile as _tarfile
@@ -11,6 +12,7 @@ except ImportError:  # pragma: no cover - a Python built without lzma
     _LZMAError = _zlib.error
 
 from .._filestat import FileStat
+from ..protocols._errors import _os_error
 from ._backend import _ArchiveBackend, _LazyReadFile, _local_outer_path, _spool
 from ._names import _normalize_member_name
 
@@ -116,7 +118,7 @@ class _TarBackend(_ArchiveBackend):
                 with self._damage_as_format_error():
                     f = handle.extractfile(member)
                 if f is None:
-                    raise IsADirectoryError(path)
+                    raise _os_error(IsADirectoryError, _errno.EISDIR, path)
                 # Copied out under the lock: a live stream shares the
                 # handle's file object (and decompressor) with every other
                 # reader. A large member goes to a temporary file.

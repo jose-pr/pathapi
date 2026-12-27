@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   directory into itself") and `sync()` raises its overlap `ValueError`, where it
   copied the tree into itself until it failed. Each calls `resolve()` once on
   each of its two roots.
+- **`OSError`s about a path carry `errno`, `strerror` and `filename`**, where
+  many had only a message, so `e.errno == errno.ENOENT` works: missing and
+  existing members of a zip or tar archive, missing and existing FTP files,
+  `copy()` and `move()` onto what is there, `make_archive()` of a missing
+  source, `translate_errors()` (timeouts, lost connections and error statuses),
+  a passed `deadline`, and a move or sync that could not clean up. The exception
+  classes are the same; `str()` of these now reads as `os` prints an error
+  (`[Errno 2] No such file or directory: '...'`).
 
 ## [0.1.3] - 2026-12-27
 

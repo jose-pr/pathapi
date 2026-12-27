@@ -87,8 +87,8 @@ mutant(
 mutant(
     "copy-link-onto-directory",
     "protocols/transfer.py",
-    "            if target_stat.is_dir() and not target_stat.is_symlink():\n                raise IsADirectoryError(target)\n            if not overwrite:",
-    "            if False:\n                raise IsADirectoryError(target)\n            if not overwrite:",
+    "            if target_stat.is_dir() and not target_stat.is_symlink():\n                raise _os_error(IsADirectoryError, _errno.EISDIR, target)\n            if not overwrite:",
+    "            if False:\n                raise _os_error(IsADirectoryError, _errno.EISDIR, target)\n            if not overwrite:",
     "tests/test_copy_move_fidelity.py::test_copying_a_link_never_removes_a_directory_at_the_target",
     "copy(overwrite=True) of a link tries to unlink a directory at the target",
 )
@@ -145,8 +145,8 @@ mutant(
 mutant(
     "copy-replaces-an-existing-target-by-default",
     "protocols/_writing.py",
-    "    if not overwrite:\n        raise FileExistsError(target)\n    return True\n",
-    "    if False:\n        raise FileExistsError(target)\n    return True\n",
+    "    if not overwrite:\n        raise _os_error(FileExistsError, _errno.EEXIST, target)\n    return True\n",
+    "    if False:\n        raise _os_error(FileExistsError, _errno.EEXIST, target)\n    return True\n",
     "tests/test_parity_io.py::test_copy_overwrite",
     "copy(): existing target replaced without overwrite=True",
 )
@@ -252,8 +252,8 @@ mutant(
 mutant(
     "move-directory-over-file-removes-the-directory",
     "protocols/transfer.py",
-    "                    if not src_stat.is_dir():\n                        raise IsADirectoryError(target)\n",
-    "                    if False:\n                        raise IsADirectoryError(target)\n",
+    "                    if not src_stat.is_dir():\n                        raise _os_error(IsADirectoryError, _errno.EISDIR, target)\n",
+    "                    if False:\n                        raise _os_error(IsADirectoryError, _errno.EISDIR, target)\n",
     "tests/test_destructive_safety.py::test_move_file_onto_directory_refuses_and_keeps_both",
     "move(overwrite=True) of a file onto a directory rm -r's the directory",
 )
@@ -381,8 +381,8 @@ mutant(
 mutant(
     "move-replaces-an-existing-target-by-default",
     "protocols/transfer.py",
-    "            if target_stat is not None and not overwrite:\n                raise FileExistsError(target)\n            if relation == _INNER:",
-    "            if False:\n                raise FileExistsError(target)\n            if relation == _INNER:",
+    "            if target_stat is not None and not overwrite:\n                raise _os_error(FileExistsError, _errno.EEXIST, target)\n            if relation == _INNER:",
+    "            if False:\n                raise _os_error(FileExistsError, _errno.EEXIST, target)\n            if relation == _INNER:",
     "tests/test_destructive_safety.py::test_move_directory_onto_its_ancestor_without_overwrite_raises_file_exists",
     "move() replaces an existing target without overwrite=True",
 )
@@ -703,8 +703,8 @@ mutant(
 mutant(
     "client-connection-error-chains-the-request-error",
     "http/_errors.py",
-    '        raise ConnectionError(\n            f"Connection error for {subject} ({type(e).__name__})"\n        ) from None\n',
-    '        raise ConnectionError(\n            f"Connection error for {subject} ({type(e).__name__})"\n        ) from e\n',
+    '        raise ConnectionError(\n            e.errno or _errno.ECONNABORTED,\n            f"Connection error for {subject} ({type(e).__name__})",\n            str(subject),\n        ) from None\n',
+    '        raise ConnectionError(\n            e.errno or _errno.ECONNABORTED,\n            f"Connection error for {subject} ({type(e).__name__})",\n            str(subject),\n        ) from e\n',
     "tests/transport/test_client_errors.py::test_a_refused_connection_carries_no_cause",
     "HTTP ConnectionError chains the requests exception (may carry proxy creds)",
 )
@@ -730,8 +730,8 @@ mutant(
 mutant(
     "client-timeout-chains-the-request-error",
     "http/_errors.py",
-    '        raise TimeoutError(f"Timeout for {subject} ({type(e).__name__})") from None\n',
-    '        raise TimeoutError(f"Timeout for {subject} ({type(e).__name__})") from e\n',
+    '        raise TimeoutError(\n            _errno.ETIMEDOUT,\n            f"Timeout for {subject} ({type(e).__name__})",\n            str(subject),\n        ) from None\n',
+    '        raise TimeoutError(\n            _errno.ETIMEDOUT,\n            f"Timeout for {subject} ({type(e).__name__})",\n            str(subject),\n        ) from e\n',
     "tests/transport/test_client_errors.py::test_a_stalled_server_is_a_timeout_error_without_a_cause",
     "HTTP TimeoutError chains the requests exception",
 )

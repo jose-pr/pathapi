@@ -24,6 +24,7 @@ loads `pathapi.http` (and so `ssl`) but not `pytest`, which `run()` imports.
 
 from __future__ import annotations
 
+import errno as _errno
 import pathlib as _pathlib
 import typing as _ty
 
@@ -61,7 +62,11 @@ def suite_directory() -> _pathlib.Path:
     for candidate in (here / "suite", here.parents[3] / "tests" / "transport"):
         if all((candidate / name).is_file() for name in (*MODULES, *HELPERS)):
             return candidate
-    raise FileNotFoundError("the transport suite is not installed with pathapi")
+    raise FileNotFoundError(
+        _errno.ENOENT,
+        "the transport suite is not installed with pathapi",
+        str(here / "suite"),
+    )
 
 
 def run(arguments: "_ty.Sequence[str] | None" = None) -> int:

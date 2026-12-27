@@ -15,6 +15,7 @@ from .._tree import TreePath
 from .._permissions import parse_mode as _parse_mode
 from .._names import is_safe_child_name as _is_safe_child_name
 from .._commit import CommitOnClose
+from ..protocols._errors import _os_error
 from .._filestat import FileStat
 from ._backend import (
     DEFAULT_PORT,
@@ -384,7 +385,7 @@ class FTPPath(TreePath):
                 self._call("cwd", "/")
                 return FileStat(is_dir=True)
             except _ftplib.error_perm as error:
-                raise FileNotFoundError(str(self)) from error
+                raise _os_error(FileNotFoundError, _errno.ENOENT, self) from error
         facts = self._stat_entry()
         if facts is not None:
             return facts_to_filestat(facts)
@@ -401,7 +402,7 @@ class FTPPath(TreePath):
         try:
             self._call("cwd", self._wirepath)
         except _ftplib.error_perm as error:
-            raise FileNotFoundError(str(self)) from error
+            raise _os_error(FileNotFoundError, _errno.ENOENT, self) from error
         return FileStat(is_dir=True)
 
     def _open(self, mode="r", buffering=-1):
@@ -421,7 +422,7 @@ class FTPPath(TreePath):
         if mode not in ("w", "x", "a"):
             raise NotImplementedError(f"open(mode={mode!r})")
         if mode == "x" and self.exists():
-            raise FileExistsError(str(self))
+            raise _os_error(FileExistsError, _errno.EEXIST, self)
         return self._upload_on_close("APPE" if mode == "a" else "STOR")
 
     def _upload_on_close(self, cmd: str, initial: "bytes | None" = None):
