@@ -144,9 +144,9 @@ class _Reply(_client.HTTPResponse):
     """A response that goes past every interim (1xx) reply, not only `100`
     (`http.client` takes any other as the final one, and the real reply is then
     read as the answer to the next request), and at most `MAX_INTERIM_REPLIES`
-    of them. A `Content-Length` too large to be a size is not one: a reply
-    with no body is returned as it is, one with a body is
-    `HTTPException`, and no `ValueError` of the standard library gets out."""
+    of them. A `Content-Length` too large to be a size is read as if it were
+    absent: the body, if the reply has one, ends with the connection, and no
+    `ValueError` of the standard library gets out."""
 
     _interim = 0
 
@@ -159,15 +159,16 @@ class _Reply(_client.HTTPResponse):
             # and the headers have been read by then.
             if not self._no_size():
                 raise _client.HTTPException("the reply cannot be read") from None
-            self.length = None
-        if self.length is None and self._no_size():
+        if self._no_size():
             # A reply to HEAD or CONNECT, a 204 and a 304 end with the headers.
-            if self._method not in ("HEAD", "CONNECT") and self.status not in (
+            if self._method in ("HEAD", "CONNECT") or self.status in (
                 _client.NO_CONTENT,
                 _client.NOT_MODIFIED,
             ):
-                raise _client.HTTPException("the Content-Length is too large")
-            self.length = 0
+                self.length = 0
+            else:
+                self.length = None
+                self.will_close = True
 
     def _no_size(self) -> bool:
         """Whether the reply, not chunked, states a `Content-Length` of digits

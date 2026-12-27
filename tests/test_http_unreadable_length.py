@@ -93,17 +93,17 @@ def test_a_status_without_a_body_ignores_the_length(reader, status):
             assert transport.send("GET", url, headers={}, timeout=5).read() == b""
 
 
+@pytest.mark.parametrize("length", [HUGE, "9" * 20], ids=["huge", "20 digits"])
 @pytest.mark.parametrize("stream", [False, True], ids=["buffered", "stream"])
-def test_a_body_under_an_unreadable_length_is_an_os_error(reader, stream):
-    with _serving(_head("200 OK", HUGE), b"abc") as (url, connections):
+def test_a_body_under_an_unreadable_length_ends_with_the_connection(
+    reader, stream, length
+):
+    with _serving(_head("200 OK", length), b"abc") as (url, connections):
         with HTTPTransport(proxies={}) as transport:
             for _ in range(2):
-                # An interpreter with no limit for an int takes the length,
-                # and the body then ends before it.
-                with pytest.raises(OSError, match="not valid HTTP|response ended"):
-                    transport.send(
-                        "GET", url, headers={}, timeout=5, stream=stream
-                    ).read()
+                reply = transport.send("GET", url, headers={}, timeout=5, stream=stream)
+                assert server_size(reply.headers.get("Content-Length")) is None
+                assert reply.read() == b"abc"
     assert len(connections) == 2
 
 
