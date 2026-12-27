@@ -121,6 +121,10 @@ class Copy(Identity, Create, Symlink, Readlink, BinaryOpen, _ty.Protocol):
 
     __primitives__: _ty.ClassVar[tuple[object, ...]] = ()
 
+    #: Says that `copy(recursive=True)` looks through links for a target inside
+    #: its source, so a class with a walk of its own can tell who has to.
+    _copy_follows_links: _ty.ClassVar[bool] = True
+
     def _copy_from(self, source, follow_symlinks=True, preserve_metadata=False):
         """Copy `source` -- any path with `info`, `iterdir()`, `readlink()` and
         `open()`, such as a `pathlib.Path` -- to this path, creating files and

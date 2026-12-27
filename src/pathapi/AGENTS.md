@@ -449,6 +449,12 @@ Base class for I/O paths.
     `_node_key()` is compared by that, across classes. Otherwise "same" is
     `samefile()` where `stat()` carries `st_dev`/`st_ino`, else equal paths
     of one type that `_same_filesystem()` places together.
+  - A link can also lead a target into its source. Local files are compared by
+    where they really are; for another class that reads links, a recursive copy
+    of a directory calls `resolve()` once on the source and once on the target
+    (which need not exist yet) and raises the same `OSError(EINVAL)` when one
+    lies in the other. A `resolve()` that fails leaves the comparison by name.
+    A link further down the source that leads to the target is not looked for.
   - The source is opened before the target is touched; a failed stream
     removes the partial target it created. `overwrite=True` never removes
     or truncates the old file first: a source that fails half way leaves it
@@ -773,6 +779,7 @@ class Path(Pathname, Move, Copy, Identity, Create, Symlink, Remove, Listing,
         self, source, follow_symlinks=True, preserve_metadata=False,
     ) -> None: ...
     def _write_batch(self) -> ContextManager[object]: ...
+    _copy_follows_links: ClassVar[bool]  # True
 
 def check_follow(name, policy) -> None: ...
 def contains(src, target) -> bool: ...
@@ -825,6 +832,10 @@ class CommitOnClose(DiscardOnError, BytesIO):
   modification time where the class can set them (`chmod()`, `_utime()`).
   `Path.copy()` of this library does not call it. A class that mixes a
   stdlib path keeps stdlib's.
+- `_copy_follows_links` — `True`: the walk of `copy(recursive=True)` looks
+  through links for a target inside its source. A class with a recursive walk
+  of its own makes that check itself, and may read this to tell whether the
+  generic walk will.
 - `_write_batch()` — a context manager that `copy(recursive=True)` enters
   around the writes it makes below its target and `PathSyncer.sync()`
   around a whole sync of its root target (never for a dry run). Override it
@@ -2234,7 +2245,8 @@ One-way tree sync between any two
   or two names of one file: decided like `copy()`/`move()` decide "same
   file", so two files of this machine whatever their classes, two spellings
   of one `MemPath` or archive node, and else one type that
-  `_same_filesystem()` places together) → `ValueError`; a child
+  `_same_filesystem()` places together; where the class reads links, the two
+  roots are also compared as `resolve()` places them) → `ValueError`; a child
   name that would leave `target` (`..`, or on a Windows target `\`, `:`, a
   trailing dot or space, a device name) → `ValueError`, decided on the name
   as listed, in the source's listing and the target's alike; a symlink

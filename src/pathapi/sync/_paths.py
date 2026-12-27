@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..path import Path
-from ..protocols._relation import _relation
+from ..protocols._relation import _relation, _relation_through_links
 
 
 def _is_junction(path: Path) -> bool:
@@ -46,5 +46,9 @@ def _paths_overlap(source: Path, target: Path) -> bool:
     anything else only between two paths of one type that
     `_same_filesystem()` places together, so two `MemPath` trees on separate
     backends, or two hosts behind one path type, do not overlap even with
-    equal segments."""
-    return _relation(source, target, follow=True, identity=False) is not None
+    equal segments. Where the class reads links, the two are also compared as
+    `resolve()` places them, so ask once per sync."""
+    return (
+        _relation(source, target, follow=True, identity=False) is not None
+        or _relation_through_links(source, target) is not None
+    )

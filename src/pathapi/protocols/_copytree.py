@@ -3,17 +3,41 @@
 from __future__ import annotations
 
 import contextlib as _contextlib
+import contextvars as _contextvars
 import errno as _errno
 import typing as _ty
 
 from .. import _fanout, _names
 from ..glob import _entries
-from ._relation import contains
+from ._relation import (
+    _INNER,
+    _OTHER,
+    _SAME,
+    _relation_through_links,
+    contains,
+)
 from ._removal import _listing, _write_batch_of
 from ._transfer import _copy_mode, _require_safe_child
 
 if _ty.TYPE_CHECKING:
     from ..path import Path
+
+#: The child and target a walk is copying. They lie below its roots, whose
+#: links have been looked through already.
+_WALKED: "_contextvars.ContextVar[tuple[object, object] | None]" = (
+    _contextvars.ContextVar("pathapi_walked_child", default=None)
+)
+
+
+def _into_itself(src: "Path", target: "Path") -> bool:
+    """Whether copying the directory `src` to `target` would copy what it
+    writes: by the names, and for the roots of a walk through links too."""
+    if contains(src, target):
+        return True
+    walked = _WALKED.get()
+    if walked is not None and walked[0] is src and walked[1] is target:
+        return False
+    return _relation_through_links(src, target) in (_SAME, _OTHER, _INNER)
 
 
 def _copy_tree(
@@ -31,7 +55,7 @@ def _copy_tree(
 ) -> None:
     """Copy the directory `src` and what it holds to `target`, each child
     through its own `copy(recursive=True)`; `copy()` passes its keywords on."""
-    if contains(src, target):
+    if _into_itself(src, target):
         # Checked before anything is created: the new directory would
         # be listed and copied into itself without end.
         raise OSError(
@@ -117,15 +141,20 @@ class _ChildCopy:
             # `target` is refused (see the child-name paragraph of the docstring).
             name = child.name if name is None else name
             _require_safe_child(self.target, name, self.windows)
-            child.copy(
-                self.target / name,
-                recursive=True,
-                ignore_error=self.ignore_error,
-                # Passed on only when given, so a `copy()` override
-                # without the keyword still works as a child.
-                **({} if self.offering is None else {"on_error": self.offering}),
-                **self.keywords,
-            )
+            destination = self.target / name
+            token = _WALKED.set((child, destination))
+            try:
+                child.copy(
+                    destination,
+                    recursive=True,
+                    ignore_error=self.ignore_error,
+                    # Passed on only when given, so a `copy()` override
+                    # without the keyword still works as a child.
+                    **({} if self.offering is None else {"on_error": self.offering}),
+                    **self.keywords,
+                )
+            finally:
+                _WALKED.reset(token)
         except Exception as e:
             with lock if lock is not None else _contextlib.nullcontext():
                 self._decline(e, child)

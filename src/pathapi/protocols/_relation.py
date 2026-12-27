@@ -7,6 +7,9 @@ import os as _os
 import pathlib as _pathlib
 import typing as _ty
 
+from ._support import supports
+from .links import Readlink
+
 if _ty.TYPE_CHECKING:
     from ..path import Path
     from .transfer import _Held
@@ -158,6 +161,23 @@ def contains(src: Path, target: Path) -> bool:
         _OTHER,
         _INNER,
     )
+
+
+def _relation_through_links(src: Path, target: Path) -> "str | None":
+    """`_relation()` of where the two really are, for a pair it compares by name
+    although a link can lead one into the other: both of one class that reads
+    links, on one filesystem. It costs a `resolve()` of each, so a recursive
+    operation asks once, for its roots. None when unrelated or this cannot tell."""
+    if type(src) is not type(target) or not supports(src, Readlink):
+        return None
+    if _local_file(src) is not None and _local_file(target) is not None:
+        return None  # `_local_relation()` has followed them
+    try:
+        if not src._same_filesystem(target):
+            return None
+        return _relation(src.resolve(), target.resolve(), follow=True, identity=False)
+    except Exception:
+        return None
 
 
 def _same_file(src: Path, target: Path, *, identity: bool = True) -> bool:

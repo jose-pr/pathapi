@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A recursive `copy()` or a `PathSyncer` sync whose target reaches into its
+  own source through a symlink is refused** on a class that compares paths by
+  name (SFTP, for one), as it already was for local files: `d` copied to
+  `ln/sub/x`, where `ln` points to `d`, raises `OSError(EINVAL)` ("Cannot copy a
+  directory into itself") and `sync()` raises its overlap `ValueError`, where it
+  copied the tree into itself until it failed. Each calls `resolve()` once on
+  each of its two roots.
+
 ## [0.1.3] - 2026-12-27
 
 ### Fixed

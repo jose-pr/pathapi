@@ -127,6 +127,14 @@ mutant(
     "PathSyncer: overlap check dropped",
 )
 mutant(
+    "sync-overlap-through-a-link-on-a-server",
+    "sync/_paths.py",
+    "        or _relation_through_links(source, target) is not None\n",
+    "        or False\n",
+    "tests/test_copy_through_link.py::test_a_sync_that_overlaps_through_a_link_is_refused",
+    "PathSyncer does not see an overlap that a link of a non-local class hides",
+)
+mutant(
     "sync-missing-source-root-is-no-error",
     "sync/_entry.py",
     "        error = None\n        if not source.exists():\n",
@@ -333,10 +341,26 @@ mutant(
 mutant(
     "copy-into-itself",
     "protocols/_copytree.py",
-    "    if contains(src, target):\n",
+    "    if _into_itself(src, target):\n",
     "    if False:\n",
     "tests/test_destructive_safety.py::test_mem_copy_directory_into_a_relative_spelling_of_itself_refuses",
     "copy(recursive=True) of a directory into itself is not refused",
+)
+mutant(
+    "copy-into-itself-through-a-link",
+    "protocols/_copytree.py",
+    "    return _relation_through_links(src, target) in (_SAME, _OTHER, _INNER)\n",
+    "    return False\n",
+    "tests/test_copy_through_link.py::test_a_copy_into_itself_through_a_link_is_refused",
+    "copy(recursive=True) does not look through links for a target inside its source",
+)
+mutant(
+    "copy-resolves-every-directory-of-a-tree",
+    "protocols/_copytree.py",
+    "    if walked is not None and walked[0] is src and walked[1] is target:\n",
+    "    if False:\n",
+    "tests/test_copy_through_link.py::test_the_two_sides_are_resolved_once_for_a_whole_tree",
+    "copy(recursive=True) calls resolve() again for each directory below the roots",
 )
 mutant(
     "copy-opens-the-source-after-removing-the-target",
@@ -423,8 +447,8 @@ mutant(
 mutant(
     "sync-overlap-is-not-resolved-through-links",
     "sync/_paths.py",
-    "    return _relation(source, target, follow=True, identity=False) is not None\n",
-    "    return _relation(source, target, follow=False, identity=False) is not None\n",
+    "        _relation(source, target, follow=True, identity=False) is not None\n",
+    "        _relation(source, target, follow=False, identity=False) is not None\n",
     "tests/test_sync_safety.py::test_overlap_hidden_behind_symlink_is_detected",
     "PathSyncer does not see an overlap that a symlink hides",
 )
