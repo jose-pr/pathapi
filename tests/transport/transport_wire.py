@@ -400,11 +400,17 @@ class Proxy:
         upstream.close()
 
 
+#: Bound and never listening, until the process ends.
+_REFUSING: "list[socket.socket]" = []
+
+
 def refusing_port() -> int:
-    """A loopback port nothing listens on."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+    """A loopback port that refuses connections. It stays bound, so no other
+    program can be given it and answer in its place."""
+    sock = socket.socket()
+    _REFUSING.append(sock)
+    sock.bind(("127.0.0.1", 0))
+    return sock.getsockname()[1]
 
 
 class Authority(typing.NamedTuple):
