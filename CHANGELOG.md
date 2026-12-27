@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-27
+
 ### Fixed
 
 - **`max_workers` no longer slows down a recursive `copy()`, `rm()` or `PathSyncer`
@@ -3680,7 +3682,8 @@ behaviour with what to do about it.
 - Sync error handling.
 - Generic Path Protocol based pathlib implementation for URI paths with file access support for sftp, http, file schemes.
 
-[Unreleased]: https://github.com/jose-pr/pathapi/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/jose-pr/pathapi/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/jose-pr/pathapi/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/jose-pr/pathapi/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/jose-pr/pathapi/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/jose-pr/pathapi/compare/v0.10.0...v0.1.0
