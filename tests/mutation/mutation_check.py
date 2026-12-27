@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# From Boriken-Dev/agent-overlays, overlays/python/repo/tests/mutation/mutation_check.py, at commit 9e01f3bc5d6889776fdcbc62702d12669d1926b6.
+# From Boriken-Dev/agent-overlays, overlays/python/repo/tests/mutation/mutation_check.py, at commit 6b46251a67a0c8f052bb745a4b94ecf50d2e005b.
 # Copyright (c) 2026 Jose A.
 """pytest plugin for `run.py`: fail the session unless the package under test
 is the mutated copy named by `MUTATION_ROOT`, not the checkout. `run.py` names

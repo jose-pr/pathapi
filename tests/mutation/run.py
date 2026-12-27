@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# From Boriken-Dev/agent-overlays, overlays/python/repo/tests/mutation/run.py, at commit 9e01f3bc5d6889776fdcbc62702d12669d1926b6.
+# From Boriken-Dev/agent-overlays, overlays/python/repo/tests/mutation/run.py, at commit 6b46251a67a0c8f052bb745a4b94ecf50d2e005b.
 # Copyright (c) 2026 Jose A.
 """Run the mutation list in `mutants.py` against the test suite.
 
@@ -56,17 +56,27 @@ def resolve_package(src: Path, declared) -> str:
     Raises SystemExit naming what to set when neither settles it."""
     if declared is not None:
         if not isinstance(declared, str) or not declared.isidentifier():
-            raise SystemExit(f"mutants.py: PACKAGE must be an import name, not {declared!r}")
+            raise SystemExit(
+                f"mutants.py: PACKAGE must be an import name, not {declared!r}"
+            )
         if not (src / declared).is_dir():
-            raise SystemExit(f"mutants.py: PACKAGE = {declared!r} but {src / declared} is not a directory")
+            raise SystemExit(
+                f"mutants.py: PACKAGE = {declared!r} but {src / declared} is not a directory"
+            )
         return declared
-    found = sorted(
-        entry.name
-        for entry in src.iterdir()
-        if entry.is_dir()
-        and entry.name.isidentifier()
-        and ((entry / "__init__.py").is_file() or (entry / "__init__.pyi").is_file())
-    ) if src.is_dir() else []
+    found = (
+        sorted(
+            entry.name
+            for entry in src.iterdir()
+            if entry.is_dir()
+            and entry.name.isidentifier()
+            and (
+                (entry / "__init__.py").is_file() or (entry / "__init__.pyi").is_file()
+            )
+        )
+        if src.is_dir()
+        else []
+    )
     if len(found) == 1:
         return found[0]
     raise SystemExit(
