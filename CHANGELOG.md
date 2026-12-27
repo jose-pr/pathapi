@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   a passed `deadline`, and a move or sync that could not clean up. The exception
   classes are the same; `str()` of these now reads as `os` prints an error
   (`[Errno 2] No such file or directory: '...'`).
+- The API header said `rm(recursive=True)` has no depth limit. It removes about
+  490 levels with the default recursion limit, then raises `RecursionError`;
+  raise `sys.setrecursionlimit()` for a deeper tree.
 
 ## [0.1.3] - 2026-12-27
 

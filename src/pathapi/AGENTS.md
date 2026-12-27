@@ -2279,11 +2279,11 @@ One-way tree sync between any two
   thread or pool threads,
   entries of different directories interleave, and a directory is `Synced` after
   its children.
-- Depth: each level of a tree is several frames of recursion, because `do()` of
-  a hook runs the level below it. With the default recursion limit a sync
-  reaches about 90 levels and `copy(recursive=True)` about 300, then raises
-  `RecursionError`;
-  `sys.setrecursionlimit()` raises both. `rm(recursive=True)` has no such limit.
+- Depth: a tree is walked by recursion, several frames a level for a sync,
+  because `do()` of a hook runs the level below it. With the default recursion
+  limit a sync reaches about 90 levels, `copy(recursive=True)` about 300 and
+  `rm(recursive=True)` about 490, then each raises `RecursionError`;
+  `sys.setrecursionlimit()` raises all three.
 - `remove_missing=True` deletes target entries absent from the source. With
   `False`, a non-empty target directory whose source became a file or link
   is kept (`IsADirectoryError`, event `TypeMismatch`).
